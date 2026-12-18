@@ -5,6 +5,7 @@ import StatusBadge from "../components/shared/StatusBadge";
 import ChannelChip from "../components/shared/ChannelChip";
 import MemberModal from "../components/modals/MemberModal";
 import { useGetMemberGaps } from "../api/members";
+import { useContract } from "../context/ContractContext";
 
 const MEASURES = [
   { value: "", label: "All Measures" },
@@ -20,15 +21,16 @@ export default function MemberGapList() {
   const [propensity, setPropensity] = useState("");
   const [page, setPage] = useState(1);
   const [selectedMember, setSelectedMember] = useState<string | null>(null);
+  const { contractId } = useContract();
 
-  const { data, isLoading } = useGetMemberGaps({ measure_code: measureCode || undefined, gap_status: gapStatus || undefined, propensity: propensity || undefined, page, page_size: 50 });
+  const { data, isLoading } = useGetMemberGaps({ contract_id: contractId, measure_code: measureCode || undefined, gap_status: gapStatus || undefined, propensity: propensity || undefined, page, page_size: 50 });
 
   const totalPages = data ? Math.ceil(data.total / 50) : 1;
 
   return (
     <PageShell
       title="Member Gap List"
-      subtitle={`${data?.total.toLocaleString() ?? "—"} members with open gaps · H3312`}
+      subtitle={`${data?.total.toLocaleString() ?? "—"} members with open gaps · ${contractId}`}
     >
       {/* Filters */}
       <div className="flex gap-3 mb-4 flex-wrap">

@@ -2,6 +2,7 @@ import { useState } from "react";
 import PageShell from "../components/layout/PageShell";
 import ChannelChip from "../components/shared/ChannelChip";
 import { useGetMemberGaps } from "../api/members";
+import { useContract } from "../context/ContractContext";
 
 const WEEKS = [
   { label: "Week 1", desc: "High propensity · First contact" },
@@ -16,14 +17,15 @@ export default function AgentExecution() {
   const [activeWeek, setActiveWeek] = useState(0);
   const [activeChannel, setActiveChannel] = useState<"Call" | "SMS" | "Email">("Call");
   const [selectedMember, setSelectedMember] = useState<string | null>(null);
+  const { contractId } = useContract();
 
-  const { data } = useGetMemberGaps({ contract_id: "H3312", page_size: 30 });
+  const { data } = useGetMemberGaps({ contract_id: contractId, page_size: 30 });
   const members = data?.items ?? [];
 
   const member = members.find(m => m.member_key === selectedMember);
 
   return (
-    <PageShell title="Agent Execution" subtitle="Weekly outreach queues · H3312 · PY2025">
+    <PageShell title="Agent Execution" subtitle={`Weekly outreach queues · ${contractId} · PY2025`}>
       <div className="flex gap-4 h-[calc(100vh-140px)]">
         {/* Week sidebar */}
         <div className="w-44 flex-shrink-0 space-y-2">

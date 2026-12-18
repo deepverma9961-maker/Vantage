@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import PageShell from "../components/layout/PageShell";
 import FilterPanel from "../components/shared/FilterPanel";
 import KPICard from "../components/shared/KPICard";
@@ -6,6 +6,7 @@ import WaterfallChart from "../components/charts/WaterfallChart";
 import LoadingSpinner from "../components/shared/LoadingSpinner";
 import ChannelChip from "../components/shared/ChannelChip";
 import { useRunSimulator } from "../api/simulator";
+import { useContract } from "../context/ContractContext";
 import type { SimulatorConfig, SimulatorResult } from "../types/simulator";
 
 const MEASURE_OPTIONS = [
@@ -31,9 +32,14 @@ const DEFAULT_CONFIG: SimulatorConfig = {
 };
 
 export default function Simulator() {
-  const [config, setConfig] = useState<SimulatorConfig>(DEFAULT_CONFIG);
+  const { contractId } = useContract();
+  const [config, setConfig] = useState<SimulatorConfig>({ ...DEFAULT_CONFIG, contract_id: contractId });
   const [result, setResult] = useState<SimulatorResult | null>(null);
   const { mutate, isPending } = useRunSimulator();
+
+  useEffect(() => {
+    setConfig(prev => ({ ...prev, contract_id: contractId }));
+  }, [contractId]);
 
   const run = () => mutate(config, { onSuccess: setResult });
 

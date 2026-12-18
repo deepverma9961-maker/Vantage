@@ -9,6 +9,12 @@ from .routers import (
     alerts, interventions, team_view, simulator, star_summary,
     market, hos, outreach,
 )
+from .agents.routers import (
+    cohort as agent_cohort,
+    nba as agent_nba,
+    communication as agent_comm,
+    orchestration as agent_orch,
+)
 from .services.voice_agent import handle_voice_agent
 
 app = FastAPI(title="StarPulse API", version="1.0.0")
@@ -34,6 +40,12 @@ app.include_router(simulator.router, prefix="/api")
 app.include_router(market.router, prefix="/api")
 app.include_router(hos.router, prefix="/api")
 app.include_router(outreach.router, prefix="/api")
+
+# AI Agent add-ons
+app.include_router(agent_cohort.router, prefix="/api")
+app.include_router(agent_nba.router, prefix="/api")
+app.include_router(agent_comm.router, prefix="/api")
+app.include_router(agent_orch.router, prefix="/api")
 
 
 @app.on_event("startup")

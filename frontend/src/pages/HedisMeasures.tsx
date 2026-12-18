@@ -5,6 +5,7 @@ import LoadingSpinner from "../components/shared/LoadingSpinner";
 import ProgressBar from "../components/shared/ProgressBar";
 import StatusBadge from "../components/shared/StatusBadge";
 import { useGetHedisMeasures } from "../api/hedis";
+import { useContract } from "../context/ContractContext";
 
 const COLOR_FILTERS = [
   { value: "all", label: "All Measures" },
@@ -17,7 +18,8 @@ export default function HedisMeasures() {
   const [colorFilter, setColorFilter] = useState("all");
   const [sort, setSort] = useState<"rate_asc" | "rate_desc">("rate_asc");
   const navigate = useNavigate();
-  const { data: measures, isLoading } = useGetHedisMeasures("H3312", colorFilter, sort);
+  const { contractId } = useContract();
+  const { data: measures, isLoading } = useGetHedisMeasures(contractId, colorFilter, sort);
 
   const counts = {
     green: measures?.filter(m => m.status === "green").length ?? 0,
@@ -27,7 +29,7 @@ export default function HedisMeasures() {
   const totalGaps = measures?.reduce((s, m) => s + m.open_gap_count, 0) ?? 0;
 
   return (
-    <PageShell title="HEDIS Measures" subtitle="Clinical quality measure performance · H3312 · PY2025">
+    <PageShell title="HEDIS Measures" subtitle={`Clinical quality measure performance · ${contractId} · PY2025`}>
       {/* Summary stats */}
       <div className="grid grid-cols-4 gap-3 mb-5">
         <div className="card text-center">

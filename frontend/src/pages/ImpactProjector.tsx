@@ -2,6 +2,7 @@ import { useState, useMemo } from "react";
 import PageShell from "../components/layout/PageShell";
 import StarRatingBadge from "../components/shared/StarRatingBadge";
 import { useGetHedisMeasures } from "../api/hedis";
+import { useContract } from "../context/ContractContext";
 
 const WEIGHTS: Record<string, number> = { HBD: 3, CBP: 3, PCR: 3 };
 const THRESHOLDS: Record<string, { "4star": number; "5star": number }> = {
@@ -20,7 +21,8 @@ function rateToStars(rate: number, code: string): number {
 }
 
 export default function ImpactProjector() {
-  const { data: measures } = useGetHedisMeasures();
+  const { contractId } = useContract();
+  const { data: measures } = useGetHedisMeasures(contractId);
   const [sliders, setSliders] = useState<Record<string, number>>({});
 
   const setSlider = (code: string, val: number) =>

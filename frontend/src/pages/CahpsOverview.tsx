@@ -4,13 +4,15 @@ import StatusBadge from "../components/shared/StatusBadge";
 import LoadingSpinner from "../components/shared/LoadingSpinner";
 import ProgressBar from "../components/shared/ProgressBar";
 import { useGetCahpsOverview } from "../api/cahps";
+import { useContract } from "../context/ContractContext";
 import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ReferenceLine, ResponsiveContainer, Cell,
 } from "recharts";
 import { COLORS } from "../styles/tokens";
 
 export default function CahpsOverview() {
-  const { data, isLoading } = useGetCahpsOverview("H3312");
+  const { contractId } = useContract();
+  const { data, isLoading } = useGetCahpsOverview(contractId);
 
   if (isLoading) return <div className="p-8"><LoadingSpinner /></div>;
   if (!data) return null;
@@ -22,7 +24,7 @@ export default function CahpsOverview() {
   }));
 
   return (
-    <PageShell title="CAHPS Overview" subtitle="Member experience and satisfaction metrics · H3312 · PY2025">
+    <PageShell title="CAHPS Overview" subtitle={`Member experience and satisfaction metrics · ${contractId} · PY2025`}>
       {/* KPIs */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
         <KPICard label="Current Rating" value={`${data.current_rating.toFixed(1)} ★`} color="teal" />
