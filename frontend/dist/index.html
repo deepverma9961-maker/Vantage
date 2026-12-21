@@ -3361,7 +3361,7 @@
           <div class="ai-topbar-right">
             <button class="ai-topbar-btn" onclick="aiToggleAnalytics()">Analytics</button>
             <button class="ai-topbar-btn" onclick="aiToggleOrch()">Orchestration</button>
-            <span class="ai-topbar-model">Llama 3.3 70B</span>
+            <span class="ai-topbar-model"></span>
           </div>
         </div>
         <div class="ai-messages" id="ai-messages">
@@ -8246,7 +8246,9 @@ window.aiSend=async function(){
       headers:{'Content-Type':'application/json'},
       body:JSON.stringify({message:msg,conversation_id:aiConvId})
     });
+    if(!resp.ok)throw new Error('API returned '+resp.status);
     const data=await resp.json();
+    if(!data.response)throw new Error(data.reason||data.detail||'No response from AI service');
 
     // Remove typing
     const t=document.getElementById('ai-typing');
