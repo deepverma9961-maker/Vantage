@@ -7,7 +7,7 @@ import os
 from .routers import (
     plans, hedis, cahps, members, campaigns,
     alerts, interventions, team_view, simulator, star_summary,
-    market, hos, outreach,
+    market, hos, outreach, chat,
 )
 from .agents.routers import (
     cohort as agent_cohort,
@@ -40,6 +40,7 @@ app.include_router(simulator.router, prefix="/api")
 app.include_router(market.router, prefix="/api")
 app.include_router(hos.router, prefix="/api")
 app.include_router(outreach.router, prefix="/api")
+app.include_router(chat.router, prefix="/api")
 
 # AI Agent add-ons
 app.include_router(agent_cohort.router, prefix="/api")
