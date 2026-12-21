@@ -98,8 +98,8 @@ QUERY PATTERNS:
 - gold_star_rating_summary also has contract_id directly
 - Default to latest measurement_year if not specified
 - LIMIT 50 unless user asks for more
-- FHIR impact (all measures): SELECT m.measure_code, m.measure_name, sc.current_rate_before_fhir, sc.current_rate_with_fhir, (sc.current_rate_with_fhir - sc.current_rate_before_fhir) AS fhir_rate_lift, sc.fhir_closed_gap_count, sc.open_gap_count_before_fhir, sc.open_gap_count_with_fhir FROM {settings.gold}.gold_measure_scorecard sc JOIN {settings.silver}.silver_measure m ON sc.measure_key = m.measure_key WHERE sc.fhir_closed_gap_count IS NOT NULL
-- FHIR impact for specific measure (e.g. BCS): SELECT m.measure_code, m.measure_name, sc.current_rate_before_fhir, sc.current_rate_with_fhir, (sc.current_rate_with_fhir - sc.current_rate_before_fhir) AS fhir_rate_lift, sc.fhir_closed_gap_count FROM {settings.gold}.gold_measure_scorecard sc JOIN {settings.silver}.silver_measure m ON sc.measure_key = m.measure_key WHERE sc.fhir_closed_gap_count IS NOT NULL AND m.measure_code = 'BCS'
+- FHIR impact (all measures): SELECT m.measure_code, m.measure_name, ROUND(sc.current_rate_before_fhir, 2) AS current_rate_before_fhir, ROUND(sc.current_rate_with_fhir, 2) AS current_rate_with_fhir, ROUND(sc.current_rate_with_fhir - sc.current_rate_before_fhir, 2) AS fhir_rate_lift, sc.fhir_closed_gap_count, sc.open_gap_count_before_fhir, sc.open_gap_count_with_fhir FROM {settings.gold}.gold_measure_scorecard sc JOIN {settings.silver}.silver_measure m ON sc.measure_key = m.measure_key WHERE sc.fhir_closed_gap_count IS NOT NULL
+- FHIR impact for specific measure (e.g. BCS): SELECT m.measure_code, m.measure_name, ROUND(sc.current_rate_before_fhir, 2) AS current_rate_before_fhir, ROUND(sc.current_rate_with_fhir, 2) AS current_rate_with_fhir, ROUND(sc.current_rate_with_fhir - sc.current_rate_before_fhir, 2) AS fhir_rate_lift, sc.fhir_closed_gap_count FROM {settings.gold}.gold_measure_scorecard sc JOIN {settings.silver}.silver_measure m ON sc.measure_key = m.measure_key WHERE sc.fhir_closed_gap_count IS NOT NULL AND m.measure_code = 'BCS'
 - FHIR coverage: SELECT m.measure_code, m.measure_name, sc.fhir_closed_gap_count, sc.open_gap_count_with_fhir, sc.measure_status, sc.measure_status_before_fhir, sc.fhir_applied_at FROM {settings.gold}.gold_measure_scorecard sc JOIN {settings.silver}.silver_measure m ON sc.measure_key = m.measure_key WHERE sc.fhir_closed_gap_count IS NOT NULL
 
 CMS MARKET ANALYSIS TABLES (historical CMS public data):
@@ -145,6 +145,7 @@ Rules:
 - Use measurement_year filters when the question mentions a specific year; default to the latest available year (2026) if none specified.
 - LIMIT results to 50 rows max unless the user asks for more.
 - For aggregations, include meaningful column aliases.
+- Always ROUND computed double/float values to 2 decimal places using ROUND(expr, 2).
 - Return ONLY a JSON object: {{"sql": "SELECT ...", "explanation": "Brief explanation of what the query does"}}
 - If the question cannot be answered from these tables, return: {{"sql": null, "explanation": "Reason it cannot be answered"}}"""
 
