@@ -39,7 +39,15 @@ gold_measure_scorecard and gold_member_gap link measures via measure_key → sil
    scorecard_key (string), plan_key (string), measure_key (string),
    measurement_year (int), current_rate (double), open_gap_count (bigint),
    measure_status (string), target_rate (double), projected_rate (double),
-   last_updated (string)
+   last_updated (string),
+   fhir_closed_gap_count (bigint) — gaps closed by FHIR evidence (NULL = not FHIR-covered),
+   open_gap_count_with_fhir (bigint) — open_gap_count minus fhir_closed_gap_count,
+   current_rate_with_fhir (double) — current_rate after FHIR closures,
+   current_rate_before_fhir (double) — rate before FHIR was applied (NULL = never changed),
+   open_gap_count_before_fhir (bigint) — gaps before FHIR was applied,
+   measure_status_before_fhir (string) — status before FHIR was applied,
+   fhir_overlay_at (timestamp) — when FHIR overlay last set this row,
+   fhir_applied_at (timestamp) — when FHIR publish last changed this row
 
 3. {settings.gold}.gold_member_gap (176377 rows)
    member_gap_key (string), member_key (string), plan_key (string),
@@ -75,13 +83,11 @@ gold_measure_scorecard and gold_member_gap link measures via measure_key → sil
    measure_category (string), part (string), measure_weight (bigint)
 
 FHIR (Fast Healthcare Interoperability Resources) CONTEXT:
-6 HEDIS measures are FHIR-closable (gaps can be closed via electronic clinical data exchange):
-  BCS (Breast Cancer Screening), COL (Colorectal Cancer Screening), EED (Eye Exam for Patients with Diabetes),
-  HBD (Hemoglobin A1c Control for Patients with Diabetes), KED (Kidney Health Evaluation for Patients with Diabetes),
-  CBP (Controlling High Blood Pressure)
-The remaining HEDIS measures require traditional claims/encounter data and are NOT FHIR-closable.
-To query FHIR impact: filter gold_measure_scorecard JOIN silver_measure WHERE measure_code IN ('BCS','COL','EED','HBD','KED','CBP').
-FHIR impact analysis = compare open_gap_count, current_rate, projected_rate for FHIR-closable vs non-FHIR measures.
+gold_measure_scorecard has FHIR columns: fhir_closed_gap_count, open_gap_count_with_fhir, current_rate_with_fhir,
+current_rate_before_fhir, open_gap_count_before_fhir, measure_status_before_fhir, fhir_overlay_at, fhir_applied_at.
+Rows with fhir_closed_gap_count IS NOT NULL are FHIR-covered measures.
+FHIR impact = current_rate_with_fhir - current_rate_before_fhir (rate improvement from FHIR closures).
+FHIR gap reduction = open_gap_count_before_fhir - open_gap_count_with_fhir.
 
 QUERY PATTERNS:
 - Star ratings by plan: SELECT p.contract_id, p.plan_name, s.* FROM {settings.gold}.gold_star_rating_summary s JOIN {settings.silver}.silver_plan p ON s.plan_key = p.plan_key
@@ -92,8 +98,8 @@ QUERY PATTERNS:
 - gold_star_rating_summary also has contract_id directly
 - Default to latest measurement_year if not specified
 - LIMIT 50 unless user asks for more
-- FHIR gap analysis: SELECT m.measure_code, m.measure_name, sc.current_rate, sc.target_rate, sc.open_gap_count, sc.projected_rate, CASE WHEN m.measure_code IN ('BCS','COL','EED','HBD','KED','CBP') THEN 'FHIR-Closable' ELSE 'Traditional' END AS closure_method FROM {settings.gold}.gold_measure_scorecard sc JOIN {settings.silver}.silver_measure m ON sc.measure_key = m.measure_key
-- FHIR member gaps: SELECT mg.*, m.measure_code, CASE WHEN m.measure_code IN ('BCS','COL','EED','HBD','KED','CBP') THEN 'FHIR-Closable' ELSE 'Traditional' END AS closure_method FROM {settings.gold}.gold_member_gap mg JOIN {settings.silver}.silver_measure m ON mg.measure_key = m.measure_key
+- FHIR impact: SELECT m.measure_code, m.measure_name, sc.current_rate_before_fhir, sc.current_rate_with_fhir, (sc.current_rate_with_fhir - sc.current_rate_before_fhir) AS fhir_rate_lift, sc.fhir_closed_gap_count, sc.open_gap_count_before_fhir, sc.open_gap_count_with_fhir FROM {settings.gold}.gold_measure_scorecard sc JOIN {settings.silver}.silver_measure m ON sc.measure_key = m.measure_key WHERE sc.fhir_closed_gap_count IS NOT NULL
+- FHIR coverage: SELECT m.measure_code, m.measure_name, sc.fhir_closed_gap_count, sc.open_gap_count_with_fhir, sc.measure_status, sc.measure_status_before_fhir, sc.fhir_applied_at FROM {settings.gold}.gold_measure_scorecard sc JOIN {settings.silver}.silver_measure m ON sc.measure_key = m.measure_key WHERE sc.fhir_closed_gap_count IS NOT NULL
 
 CMS MARKET ANALYSIS TABLES (historical CMS public data):
 
