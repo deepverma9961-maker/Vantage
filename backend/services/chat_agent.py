@@ -98,7 +98,8 @@ QUERY PATTERNS:
 - gold_star_rating_summary also has contract_id directly
 - Default to latest measurement_year if not specified
 - LIMIT 50 unless user asks for more
-- FHIR impact: SELECT m.measure_code, m.measure_name, sc.current_rate_before_fhir, sc.current_rate_with_fhir, (sc.current_rate_with_fhir - sc.current_rate_before_fhir) AS fhir_rate_lift, sc.fhir_closed_gap_count, sc.open_gap_count_before_fhir, sc.open_gap_count_with_fhir FROM {settings.gold}.gold_measure_scorecard sc JOIN {settings.silver}.silver_measure m ON sc.measure_key = m.measure_key WHERE sc.fhir_closed_gap_count IS NOT NULL
+- FHIR impact (all measures): SELECT m.measure_code, m.measure_name, sc.current_rate_before_fhir, sc.current_rate_with_fhir, (sc.current_rate_with_fhir - sc.current_rate_before_fhir) AS fhir_rate_lift, sc.fhir_closed_gap_count, sc.open_gap_count_before_fhir, sc.open_gap_count_with_fhir FROM {settings.gold}.gold_measure_scorecard sc JOIN {settings.silver}.silver_measure m ON sc.measure_key = m.measure_key WHERE sc.fhir_closed_gap_count IS NOT NULL
+- FHIR impact for specific measure (e.g. BCS): SELECT m.measure_code, m.measure_name, sc.current_rate_before_fhir, sc.current_rate_with_fhir, (sc.current_rate_with_fhir - sc.current_rate_before_fhir) AS fhir_rate_lift, sc.fhir_closed_gap_count FROM {settings.gold}.gold_measure_scorecard sc JOIN {settings.silver}.silver_measure m ON sc.measure_key = m.measure_key WHERE sc.fhir_closed_gap_count IS NOT NULL AND m.measure_code = 'BCS'
 - FHIR coverage: SELECT m.measure_code, m.measure_name, sc.fhir_closed_gap_count, sc.open_gap_count_with_fhir, sc.measure_status, sc.measure_status_before_fhir, sc.fhir_applied_at FROM {settings.gold}.gold_measure_scorecard sc JOIN {settings.silver}.silver_measure m ON sc.measure_key = m.measure_key WHERE sc.fhir_closed_gap_count IS NOT NULL
 
 CMS MARKET ANALYSIS TABLES (historical CMS public data):
@@ -139,6 +140,8 @@ Given a natural language question, generate a Databricks SQL query.
 Rules:
 - Use ONLY the tables and columns listed above.
 - Always qualify table names with full catalog.schema.table path.
+- CRITICAL: gold_measure_scorecard does NOT have a measure_code column. It only has measure_key. To filter by measure name or code (e.g. BCS, COL, HBD), you MUST JOIN to silver_measure: JOIN {settings.silver}.silver_measure m ON sc.measure_key = m.measure_key WHERE m.measure_code = 'BCS'
+- CRITICAL: gold_star_rating_summary does NOT have measure_code. Only gold_member_gap and gold_alert_priority have measure_code directly.
 - Use measurement_year filters when the question mentions a specific year; default to the latest available year (2026) if none specified.
 - LIMIT results to 50 rows max unless the user asks for more.
 - For aggregations, include meaningful column aliases.
