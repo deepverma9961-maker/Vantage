@@ -74,6 +74,15 @@ gold_measure_scorecard and gold_member_gap link measures via measure_key → sil
    measure_key (string), measure_code (string), measure_name (string),
    measure_category (string), part (string), measure_weight (bigint)
 
+FHIR (Fast Healthcare Interoperability Resources) CONTEXT:
+6 HEDIS measures are FHIR-closable (gaps can be closed via electronic clinical data exchange):
+  BCS (Breast Cancer Screening), COL (Colorectal Cancer Screening), EED (Eye Exam for Patients with Diabetes),
+  HBD (Hemoglobin A1c Control for Patients with Diabetes), KED (Kidney Health Evaluation for Patients with Diabetes),
+  CBP (Controlling High Blood Pressure)
+The remaining HEDIS measures require traditional claims/encounter data and are NOT FHIR-closable.
+To query FHIR impact: filter gold_measure_scorecard JOIN silver_measure WHERE measure_code IN ('BCS','COL','EED','HBD','KED','CBP').
+FHIR impact analysis = compare open_gap_count, current_rate, projected_rate for FHIR-closable vs non-FHIR measures.
+
 QUERY PATTERNS:
 - Star ratings by plan: SELECT p.contract_id, p.plan_name, s.* FROM {settings.gold}.gold_star_rating_summary s JOIN {settings.silver}.silver_plan p ON s.plan_key = p.plan_key
 - Measure details: JOIN {settings.silver}.silver_measure m ON sc.measure_key = m.measure_key to get measure_name, measure_code
@@ -83,6 +92,8 @@ QUERY PATTERNS:
 - gold_star_rating_summary also has contract_id directly
 - Default to latest measurement_year if not specified
 - LIMIT 50 unless user asks for more
+- FHIR gap analysis: SELECT m.measure_code, m.measure_name, sc.current_rate, sc.target_rate, sc.open_gap_count, sc.projected_rate, CASE WHEN m.measure_code IN ('BCS','COL','EED','HBD','KED','CBP') THEN 'FHIR-Closable' ELSE 'Traditional' END AS closure_method FROM {settings.gold}.gold_measure_scorecard sc JOIN {settings.silver}.silver_measure m ON sc.measure_key = m.measure_key
+- FHIR member gaps: SELECT mg.*, m.measure_code, CASE WHEN m.measure_code IN ('BCS','COL','EED','HBD','KED','CBP') THEN 'FHIR-Closable' ELSE 'Traditional' END AS closure_method FROM {settings.gold}.gold_member_gap mg JOIN {settings.silver}.silver_measure m ON mg.measure_key = m.measure_key
 
 CMS MARKET ANALYSIS TABLES (historical CMS public data):
 
@@ -109,7 +120,7 @@ CMS TABLE QUERY PATTERNS:
 
 ROUTER_SYSTEM = """You are a query router for StarPulse Medicare Stars platform.
 Classify the user's question into exactly one category:
-- "nl2sql" — needs data from Databricks tables (member lookups, measure rates, star ratings, enrollment, gaps, CAHPS scores, alerts)
+- "nl2sql" — needs data from Databricks tables (member lookups, measure rates, star ratings, enrollment, gaps, CAHPS scores, alerts, FHIR impact analysis, FHIR-closable measures)
 - "general" — general Medicare Stars knowledge, platform usage, or conversational
 
 Respond with ONLY a JSON object: {"category": "nl2sql"} or {"category": "general"}"""
