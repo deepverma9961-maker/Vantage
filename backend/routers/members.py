@@ -58,7 +58,7 @@ def get_member_gaps(
     gap_status: str | None = Query(None),
     propensity: str | None = Query(None),
     page: int = Query(1, ge=1),
-    page_size: int = Query(50, ge=1, le=200),
+    page_size: int = Query(50, ge=1, le=5000),
 ):
     try:
         offset = (page - 1) * page_size
