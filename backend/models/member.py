@@ -3,16 +3,16 @@ from .common import Channel, GapStatus
 
 
 class MemberGapRow(BaseModel):
-    member_key: str
+    member_key: str = ""
     display_name: str
     age: int
     propensity_score: float
     measure_code: str
     measure_name: str
-    gap_status: GapStatus
-    last_contact: str
-    recommended_channel: Channel
-    pcp_name: str
+    gap_status: str = "Open"
+    last_contact: str = "Never"
+    recommended_channel: str = "Call"
+    pcp_name: str = "—"
     campaign_name: str | None = None
 
 

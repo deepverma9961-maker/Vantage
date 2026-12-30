@@ -86,12 +86,15 @@ def get_member_gaps(
         total = count_rows[0]["total"] if count_rows else 847
 
         rows = query(f"""
-            SELECT g.member_gap_key, m.display_name, m.age, g.propensity_score,
+            SELECT g.member_gap_key AS member_key, m.display_name, m.age,
+                   g.propensity_score,
                    ms.measure_code, ms.measure_name, g.gap_status,
-                   CASE WHEN g.last_outreach_date IS NULL THEN 'Never'
-                        ELSE CAST(DATEDIFF(CURRENT_DATE, g.last_outreach_date) AS STRING) || ' days ago'
-                   END AS last_contact,
-                   g.recommended_channel, 'Dr. Smith, J.' AS pcp_name, g.campaign_name
+                   'Never' AS last_contact,
+                   CASE WHEN g.propensity_score > 75 THEN 'Call'
+                        WHEN g.propensity_score > 40 THEN 'SMS'
+                        ELSE 'Email' END AS recommended_channel,
+                   'Dr. Smith, J.' AS pcp_name,
+                   NULL AS campaign_name
             FROM aiagenticdemo.stars_gold.gold_member_gap g
             JOIN aiagenticdemo.stars_silver.silver_member m ON g.member_key = m.member_key
             JOIN aiagenticdemo.stars_silver.silver_measure ms ON g.measure_key = ms.measure_key
@@ -102,7 +105,9 @@ def get_member_gaps(
         """)
         items = [MemberGapRow(**r) for r in rows]
         return MemberGapPage(items=items, total=total, page=page, page_size=page_size)
-    except Exception:
+    except Exception as exc:
+        import logging
+        logging.getLogger("members").warning("member gaps query failed: %s", exc)
         return _synthetic_members(contract_id, page, page_size)
 
 
