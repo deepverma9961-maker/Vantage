@@ -100,14 +100,16 @@ def make_voice_call(to_number: str, script: str, member_name: str = "", measure:
         from urllib.parse import quote
         client = Client(settings.twilio_account_sid, settings.twilio_auth_token)
 
-        base = settings.app_base_url.rstrip("/")
-        # Pass member context as query params so call-gather knows the screening
+        # Twilio Function proxies webhooks (Databricks Apps blocks external POST with 401)
+        twilio_fn_base = "https://starpulse-gather-7576.twil.io"
+        # Pass member context as query params so the function builds a screening-specific greeting
         member_first = (member_name or "").split(" ")[0]
         measure_display = measure or "your screening"
         gather_url = (
-            f"{base}/api/outreach/call-gather"
+            f"{twilio_fn_base}/call-gather"
             f"?member_name={quote(member_first)}&measure={quote(measure_display)}"
         )
+        base = settings.app_base_url.rstrip("/")
         status_url = f"{base}/api/outreach/call-status"
 
         safe_script = script.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
