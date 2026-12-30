@@ -5391,7 +5391,7 @@ function initAgentFilters(){
   if(cSel)campaigns.forEach(c=>{const o=document.createElement('option');o.value=c.name;o.textContent=c.name+' ('+c.status+')';cSel.appendChild(o);});
   syncWeekCounts();syncChannelCards();
 }
-function applyAgentFilters(){agentMeasureFilter=document.getElementById('agent-measure-filter').value;agentCampaignFilter=document.getElementById('agent-campaign-filter').value;renderAgentQueue();}
+function applyAgentFilters(){agentMeasureFilter=document.getElementById('agent-measure-filter').value;agentCampaignFilter=document.getElementById('agent-campaign-filter').value;window._agentSelKey='';var md=document.getElementById('member-detail');if(md)md.innerHTML='';renderAgentQueue();}
 function selectAgentWeek(n){
   agentWeekFilter=n;
   [1,2,3,4].forEach(i=>{const c=document.getElementById('afwk-'+i);if(c)c.classList.toggle('on',i===n);});
@@ -5400,7 +5400,7 @@ function selectAgentWeek(n){
   if(notice)notice.textContent='Outreach queue — Week '+n;
   const wkData=simLastResult&&simLastResult.waterfall?simLastResult.waterfall[n-1]:null;
   if(wkData){const awM=document.getElementById('aw-members');const awR=document.getElementById('aw-remaining');if(awM)awM.textContent=wkData.outreach;if(awR)awR.textContent=wkData.outreach;const ap2=document.getElementById('agent-projected');if(ap2)ap2.textContent=wkData.compliance.toFixed(1)+'%';}
-  renderAgentQueue();
+  window._agentSelKey='';var md=document.getElementById('member-detail');if(md)md.innerHTML='';renderAgentQueue();
 }
 // propensity tiers map to weeks: >75 → Wk1, 51-75 → Wk2, 31-50 → Wk3, ≤30 → Wk4
 const _wkRange={1:[76,101],2:[51,76],3:[31,51],4:[0,31]};
@@ -5424,7 +5424,11 @@ function getAgentPool(){
   if(agentCampaignFilter!=='all')src=src.filter(m=>m.campaign===agentCampaignFilter);
   if(agentMeasureFilter!=='all')src=src.filter(m=>m.measureCode===agentMeasureFilter);
   let pool=src.filter(m=>m.channel===chMap[currentAgentChannel]&&m.prop>=minP&&m.prop<maxP);
-  if(!pool.length)pool=_agentFallback.filter(m=>m.channel===chMap[currentAgentChannel]&&m.prop>=minP&&m.prop<maxP);
+  if(!pool.length){
+    let fb=_agentFallback;
+    if(agentMeasureFilter!=='all')fb=fb.filter(m=>m.measureCode===agentMeasureFilter);
+    pool=fb.filter(m=>m.channel===chMap[currentAgentChannel]&&m.prop>=minP&&m.prop<maxP);
+  }
   return pool;
 }
 function _filteredAgentSrc(){
@@ -5475,7 +5479,7 @@ function renderAgentQueue(){
       +'<span style="font-size:10px;color:#9ca3af;cursor:pointer" onclick="event.stopPropagation();openMemberProfile(window._agentPool['+i+'])">Profile →</span>'
       +'</div><div class="mi-meta">Prop '+m.prop+'% · Age '+m.age+' · '+m.measureCode+'</div>'
       +'<div style="font-size:10px;color:#9ca3af;margin-top:2px">● Pending · Last: '+m.last+'</div></div>').join('');
-    selMember(0,ml.querySelector('.mi'));
+    if(!document.getElementById('ai-call-script'))selMember(0,ml.querySelector('.mi'));
   }else{
     ml.innerHTML=pool.map((m,i)=>'<div class="mi" style="padding:12px;cursor:pointer" onclick="openMemberProfile(window._agentPool['+i+'])" onmouseover="this.style.background=\'#fef9f9\'" onmouseout="this.style.background=\'\'">'
       +'<div style="display:flex;align-items:center;gap:12px">'
@@ -5534,13 +5538,21 @@ async function aiGenerateBatch(member){
   }catch(e){console.warn('AI generate failed:',e);}
   finally{ta.style.opacity='1';if(btn){btn.disabled=false;btn.innerHTML=AG_SVG.spark+'Regenerate with AI';}}
 }
-async function aiGenerateCall(member){
+window._scriptCache={};
+async function aiGenerateCall(member,forceRegen){
   const box=document.getElementById('ai-call-script');
   const btn=document.getElementById('ai-gen-call');
+  const tag=document.getElementById('ai-call-tag');
   if(!box)return;
+  const cacheKey=member.name+'|'+member.measureCode;
+  if(!forceRegen&&window._scriptCache[cacheKey]){
+    box.textContent=window._scriptCache[cacheKey].body;box.style.opacity='1';box.style.fontStyle='normal';box.style.color='';
+    if(tag){tag.textContent=window._scriptCache[cacheKey].source==='ai'?'AI-generated':'Template';tag.style.background=window._scriptCache[cacheKey].source==='ai'?'#fff8f0':'#f3f4f6';tag.style.color=window._scriptCache[cacheKey].source==='ai'?'#9a3412':'#6b7280';}
+    if(btn){btn.disabled=false;btn.innerHTML=AG_SVG.spark+'Regenerate';}
+    return;
+  }
   if(btn){btn.disabled=true;btn.textContent='Generating…';}
   box.style.opacity='.6';box.style.fontStyle='italic';box.style.color='#9ca3af';box.textContent='Generating script…';
-  const tag=document.getElementById('ai-call-tag');
   if(tag){tag.textContent='Generating…';tag.style.background='#fff8f0';tag.style.color='#9a3412';}
   let gotAI=false;
   try{
@@ -5551,14 +5563,14 @@ async function aiGenerateCall(member){
       prior_outreach_count:0, use_placeholders:false,
     })});
     const d=await r.json();
-    if(d&&d.body){box.textContent=d.body;gotAI=true;}
+    if(d&&d.body){box.textContent=d.body;gotAI=true;window._scriptCache[cacheKey]={body:d.body,source:d.source||'template'};}
     if(tag){
       if(d&&d.source==='ai'){tag.textContent='AI-generated';tag.style.background='#fff8f0';tag.style.color='#9a3412';}
       else{tag.textContent='Template';tag.style.background='#f3f4f6';tag.style.color='#6b7280';}
     }
   }catch(e){console.warn('AI generate failed:',e);}
   finally{
-    if(!gotAI){const fb=document.getElementById('ai-call-fallback');if(fb)box.textContent=fb.value;if(tag){tag.textContent='Template';tag.style.background='#f3f4f6';tag.style.color='#6b7280';}}
+    if(!gotAI){const fb=document.getElementById('ai-call-fallback');if(fb){box.textContent=fb.value;window._scriptCache[cacheKey]={body:fb.value,source:'template'};}if(tag){tag.textContent='Template';tag.style.background='#f3f4f6';tag.style.color='#6b7280';}}
     box.style.opacity='1';box.style.fontStyle='normal';box.style.color='';
     if(btn){btn.disabled=false;btn.innerHTML=AG_SVG.spark+'Regenerate';}
   }
@@ -5568,8 +5580,16 @@ function selMember(idx,el){
   document.querySelectorAll('#agent-member-list .mi').forEach(m=>m.classList.remove('active'));
   if(el)el.classList.add('active');
   const m=window._agentPool[idx];if(!m)return;
+  window._agentSelKey=m.name+'|'+m.measureCode;
   const fn=m.name.split(' ')[0];
   const fallbackScript='Hello '+fn+', this is StarPulse calling from '+(window._selectedContractName||'your health plan')+'. We noticed you may be due for your '+m.measure+' screening, and we want to help you get this taken care of. Would you have some time to schedule an appointment?';
+  const _ck=m.name+'|'+m.measureCode;
+  const _cached=window._scriptCache[_ck];
+  const _scriptText=_cached?_cached.body:'Generating script…';
+  const _scriptStyle=_cached?'':'opacity:.6;font-style:italic;color:#9ca3af';
+  const _tagLabel=_cached?(_cached.source==='ai'?'AI-generated':'Template'):'Generating…';
+  const _tagBg=_cached?(_cached.source==='ai'?'#fff8f0':'#f3f4f6'):'#fff8f0';
+  const _tagColor=_cached?(_cached.source==='ai'?'#9a3412':'#6b7280'):'#9a3412';
   document.getElementById('member-detail').innerHTML=
     '<div style="font-size:17px;font-weight:700;margin-bottom:2px">'+m.name+'</div>'
     +'<div style="font-size:11px;color:#6b7280;margin-bottom:10px">Age '+m.age+' · Propensity '+m.prop+'% · Last contact: '+m.last+'</div>'
@@ -5581,8 +5601,8 @@ function selMember(idx,el){
     +'</div>'
     +'<div class="script-alert"><div style="font-size:11px;font-weight:600;color:#1d4ed8;margin-bottom:2px">Outreach call — '+m.gap+' gap</div>'
     +'<div style="font-size:11px;color:#374151">'+m.measure+'</div></div>'
-    +'<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px"><div style="font-size:10px;font-weight:600;color:#9ca3af;text-transform:uppercase;letter-spacing:.05em">Script</div><div style="display:flex;align-items:center;gap:6px"><span id="ai-call-tag" style="font-size:10px;background:#fff8f0;color:#9a3412;padding:2px 8px;border-radius:10px;font-weight:600">AI-generated</span><button onclick="aiGenerateCall(window._agentPool['+idx+'])" id="ai-gen-call" style="padding:4px 10px;background:#fff;border:1px solid #c7d2fe;color:#4338ca;border-radius:6px;font-size:11px;font-weight:600;cursor:pointer">'+AG_SVG.spark+'Regenerate</button></div></div>'
-    +'<div class="script-box" id="ai-call-script" style="opacity:.6;font-style:italic;color:#9ca3af">Generating script…</div>'
+    +'<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px"><div style="font-size:10px;font-weight:600;color:#9ca3af;text-transform:uppercase;letter-spacing:.05em">Script</div><div style="display:flex;align-items:center;gap:6px"><span id="ai-call-tag" style="font-size:10px;background:'+_tagBg+';color:'+_tagColor+';padding:2px 8px;border-radius:10px;font-weight:600">'+_tagLabel+'</span><button onclick="aiGenerateCall(window._agentPool['+idx+'],true)" id="ai-gen-call" style="padding:4px 10px;background:#fff;border:1px solid #c7d2fe;color:#4338ca;border-radius:6px;font-size:11px;font-weight:600;cursor:pointer">'+AG_SVG.spark+'Regenerate</button></div></div>'
+    +'<div class="script-box" id="ai-call-script" style="'+_scriptStyle+'">'+_scriptText+'</div>'
     +'<input type="hidden" id="ai-call-fallback" value="'+fallbackScript.replace(/"/g,'&quot;')+'">'
     +'<div id="twilio-call-section" style="margin-bottom:12px">'
     +'<button id="twilio-call-btn" onclick="twilioPlaceCall('+idx+')" style="width:100%;padding:10px 16px;background:linear-gradient(135deg,#F26722,#d9561a);color:#fff;border:none;border-radius:8px;font-size:13px;font-weight:700;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;transition:all .2s">'+AG_SVG.phone+' Place Automated Call via Twilio</button>'
@@ -5605,7 +5625,7 @@ function selectChannel(ch){
   ['calls','sms','email'].forEach(c=>document.getElementById('ch-'+c).classList.toggle('selected',c===ch));
   const _qi=k=>'<span class="ag-ic ag-ic-sm">'+AG_SVG[k]+'</span>';const labels={calls:_qi('phone')+'Call queue · One at a time',sms:_qi('msg')+'SMS queue · Batch send',email:_qi('mail')+'Email queue · Batch send'};
   document.querySelector('.queue-hdr').innerHTML='<span style="font-size:12px;font-weight:600">'+labels[ch]+'</span><span style="font-size:11px;color:#6b7280" id="queue-count">0 done</span>';
-  renderAgentQueue();
+  window._agentSelKey='';var md=document.getElementById('member-detail');if(md)md.innerHTML='';renderAgentQueue();
 }
 async function sendBatch(){
   const cbs=document.querySelectorAll('#agent-member-list input[type="checkbox"]:checked');
