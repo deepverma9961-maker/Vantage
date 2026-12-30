@@ -80,13 +80,16 @@ def _system_prompt(channel: str, use_placeholders: bool = False) -> str:
         return base + (_PLACEHOLDER_NOTE if use_placeholders else "")
     # Call
     return (
-        "You are coaching a call-center agent who is about to dial a Medicare member about an open care gap. "
-        "Generate a 2-3 sentence opener the agent will read aloud. "
+        "You are writing an automated phone call script for StarPulse, a Medicare Stars care coordination platform. "
+        "The script will be read aloud by a text-to-speech system directly to the member. "
+        "Generate a 2-3 sentence opener. "
         "Hard constraints:\n"
-        "- Begin with a warm hello using the member's first name.\n"
-        "- State the purpose plainly and mention the measure in plain English.\n"
+        "- Begin with 'Hello <first name>, this is StarPulse calling from <plan name>.' "
+        "Never use [Agent Name] or any placeholder for a person's name — the caller is always StarPulse.\n"
+        "- State the purpose plainly and mention the measure in plain English (not the code).\n"
         "- End with an open question inviting the member to schedule.\n"
         "- Plain text only, no quotation marks around the script.\n"
+        "- Do NOT include any placeholder tokens like [Agent Name] or [Plan Name]. Use the actual values provided.\n"
         'Respond with strict JSON in the form {"body": "..."} and nothing else.'
     )
 

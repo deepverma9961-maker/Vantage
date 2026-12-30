@@ -5563,7 +5563,7 @@ function selMember(idx,el){
   if(el)el.classList.add('active');
   const m=window._agentPool[idx];if(!m)return;
   const fn=m.name.split(' ')[0];
-  const fallbackScript='Hi '+fn+', this is your health plan calling about your '+m.measure+'. We want to make sure you get this covered — can we help schedule it today?';
+  const fallbackScript='Hello '+fn+', this is StarPulse calling from '+(window._selectedContractName||'your health plan')+'. We noticed you may be due for your '+m.measure+' screening, and we want to help you get this taken care of. Would you have some time to schedule an appointment?';
   document.getElementById('member-detail').innerHTML=
     '<div style="font-size:17px;font-weight:700;margin-bottom:2px">'+m.name+'</div>'
     +'<div style="font-size:11px;color:#6b7280;margin-bottom:10px">Age '+m.age+' · Propensity '+m.prop+'% · Last contact: '+m.last+'</div>'

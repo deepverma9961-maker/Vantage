@@ -16,6 +16,9 @@ logger = logging.getLogger(__name__)
 
 router = APIRouter(tags=["outreach"])
 
+# Store member context per CallSid so Press 2 AI agent knows the screening
+_call_context: dict[str, dict] = {}
+
 
 @router.post("/outreach/send-bundle", response_model=SendBundleResponse)
 def send_bundle(req: SendBundleRequest):
@@ -41,6 +44,14 @@ def make_call(req: MakeCallRequest):
         script_body=req.script,
     )
     if success:
+        _call_context[call_sid] = {
+            "member_name": req.member_name,
+            "measure": req.measure,
+            "measure_code": req.measure_code,
+        }
+        if len(_call_context) > 100:
+            oldest = list(_call_context.keys())[0]
+            del _call_context[oldest]
         return MakeCallResponse(status="initiated", call_sid=call_sid, to_number=phone,
                                 detail=f"Call initiated to {phone}")
     return MakeCallResponse(status="failed", to_number=phone, detail=err)
@@ -217,13 +228,30 @@ async def call_gather(request: Request, bg: BackgroundTasks):
     if digits == "2":
         bg.add_task(update_outreach_by_sid, call_sid, "ai-conversation", "Member pressed 2 - AI agent")
         agent_url = f"{base}/api/outreach/call-agent"
+        ctx = _call_context.get(call_sid, {})
+        member_first = (ctx.get("member_name") or "").split(" ")[0]
+        measure_name = ctx.get("measure") or "your screening"
+        # Escape user-provided values for XML safety
+        safe_name = (member_first or "").replace("&", "&amp;").replace("<", "&lt;")
+        safe_measure = measure_name.replace("&", "&amp;").replace("<", "&lt;")
+        if safe_name:
+            greeting_text = (
+                f'Hi {safe_name}, I am your StarPulse care coordinator. '
+                f'I am here to help you with scheduling your {safe_measure}. '
+                'Would you like to find a convenient time, or do you have any questions about the screening?'
+            )
+        else:
+            greeting_text = (
+                f'Hi, I am your StarPulse care coordinator. '
+                f'I am here to help you with scheduling your {safe_measure}. '
+                'Would you like to find a convenient time, or do you have any questions?'
+            )
         return _twiml(
             '<Response>'
             '<Gather input="speech" action="' + agent_url + '" method="POST" '
             'speechTimeout="2" timeout="10" language="en-US">'
             '<Say voice="Polly.Joanna-Neural">'
-            '<break time="300ms"/>Hi, I am your StarPulse care coordinator. '
-            'How can I help you today?</Say>'
+            '<break time="300ms"/>' + greeting_text + '</Say>'
             '</Gather>'
             '<Say voice="Polly.Joanna-Neural">I did not hear anything. Thank you for your time. Goodbye.</Say>'
             '</Response>'
@@ -381,8 +409,9 @@ _FB_EMAIL_BODY = (
 )
 _FB_EMAIL_SUBJECT = "Your {measure} screening is due"
 _FB_CALL = (
-    "Hi {first}, this is {plan} calling about your {measure}. "
-    "We want to make sure you get this covered — can we help schedule it today?"
+    "Hello {first}, this is StarPulse calling from {plan}. "
+    "We noticed you may be due for your {measure} screening, and we want to help you get this taken care of. "
+    "Would you have some time to schedule an appointment?"
 )
 
 
