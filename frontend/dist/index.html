@@ -5416,7 +5416,7 @@ const _agentFallback=(function(){
   for(let i=0;i<180;i++){const ci=i%codes.length;out.push({name:fnames[i%fnames.length]+' '+lnames[i%lnames.length],age:Math.floor(62+Math.random()*20),prop:Math.floor(25+Math.random()*70),measureCode:codes[ci],measure:codes[ci]+' – '+mnames[ci],gap:gaps[i%3],last:lasts[i%lasts.length],channel:chs[i%3],pcp:pcps[i%pcps.length],campaign:''});}
   return out;
 })();
-function _agentSrc(){return mglData.length?mglData:_agentFallback;}
+function _agentSrc(){return window._mglLive?mglData:(mglData.length?mglData:_agentFallback);}
 function getAgentPool(){
   const chMap={calls:'Call',sms:'SMS',email:'Email'};
   const [minP,maxP]=_wkRange[agentWeekFilter];
@@ -5424,18 +5424,13 @@ function getAgentPool(){
   if(agentCampaignFilter!=='all')src=src.filter(m=>m.campaign===agentCampaignFilter);
   if(agentMeasureFilter!=='all')src=src.filter(m=>m.measureCode===agentMeasureFilter);
   let pool=src.filter(m=>m.channel===chMap[currentAgentChannel]&&m.prop>=minP&&m.prop<maxP);
-  if(!pool.length){
-    let fb=_agentFallback;
-    if(agentMeasureFilter!=='all')fb=fb.filter(m=>m.measureCode===agentMeasureFilter);
-    pool=fb.filter(m=>m.channel===chMap[currentAgentChannel]&&m.prop>=minP&&m.prop<maxP);
-  }
   return pool;
 }
 function _filteredAgentSrc(){
   let src=_agentSrc();
   if(agentMeasureFilter!=='all')src=src.filter(m=>m.measureCode===agentMeasureFilter);
   if(agentCampaignFilter!=='all')src=src.filter(m=>m.campaign===agentCampaignFilter);
-  if(!src.length)src=_agentFallback;
+  if(!src.length&&!window._mglLive)src=_agentFallback;
   return src;
 }
 function syncWeekCounts(){
@@ -6066,6 +6061,7 @@ function fetchMGL(page){
       if(!items.length){renderMGL();return;}
       _mglTotal=d.total||items.length;
       mglData=items.map(function(m){return{name:m.display_name||'—',age:m.age||'—',prop:Math.round(m.propensity_score||0),measureCode:m.measure_code||'',measure:(m.measure_code||'')+(m.measure_name?' – '+m.measure_name:''),gap:m.gap_status||'',last:m.last_contact||'Never',channel:m.recommended_channel||'',pcp:m.pcp_name||'—',campaign:m.campaign_name||''};});
+      window._mglLive=true;
       renderMGL();
       const badge=document.getElementById('mgl-live-badge');
       if(badge)badge.style.display='block';
@@ -6244,7 +6240,7 @@ async function initApp(){
     ft('/api/hedis-measures?contract_id='+(window._selectedContractId||'H3312')),
     ft('/api/campaigns'),
     ft('/api/alerts'),
-    ft('/api/members/gaps?page_size=50'),
+    ft('/api/members/gaps?page_size=200'),
     ft('/api/team-view'),
   ]);
 
@@ -6335,7 +6331,9 @@ async function initApp(){
     const items=gapsRaw.items||gapsRaw;
     if(items&&items.length){
       mglData=items.map(m=>({name:m.display_name,age:m.age,prop:Math.round(m.propensity_score||0),measureCode:m.measure_code,measure:(m.measure_code||'')+(m.measure_name?' – '+m.measure_name:''),gap:m.gap_status,last:m.last_contact||'Never',channel:m.recommended_channel||'',pcp:m.pcp_name||'—',campaign:m.campaign_name||''}));
+      window._mglLive=true;
       renderMGL();
+      window._agentSelKey='';var _md=document.getElementById('member-detail');if(_md)_md.innerHTML='';
       initAgentFilters();renderAgentQueue();
       const gc={open:0,partial:0,borderline:0};
       const pc={high:0,medium:0,low:0};
