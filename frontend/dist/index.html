@@ -5539,7 +5539,10 @@ async function aiGenerateCall(member){
   const btn=document.getElementById('ai-gen-call');
   if(!box)return;
   if(btn){btn.disabled=true;btn.textContent='Generating…';}
-  box.style.opacity='.6';
+  box.style.opacity='.6';box.style.fontStyle='italic';box.style.color='#9ca3af';box.textContent='Generating script…';
+  const tag=document.getElementById('ai-call-tag');
+  if(tag){tag.textContent='Generating…';tag.style.background='#fff8f0';tag.style.color='#9a3412';}
+  let gotAI=false;
   try{
     const r=await fetch('/api/outreach/generate-message',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({
       channel:'Call', measure_code:member.measureCode||'', measure_name:member.measure||'', gap_status:member.gap||'Open',
@@ -5548,14 +5551,17 @@ async function aiGenerateCall(member){
       prior_outreach_count:0, use_placeholders:false,
     })});
     const d=await r.json();
-    if(d&&d.body){box.textContent=d.body;}
-    const tag=document.getElementById('ai-call-tag');
+    if(d&&d.body){box.textContent=d.body;gotAI=true;}
     if(tag){
       if(d&&d.source==='ai'){tag.textContent='AI-generated';tag.style.background='#fff8f0';tag.style.color='#9a3412';}
       else{tag.textContent='Template';tag.style.background='#f3f4f6';tag.style.color='#6b7280';}
     }
   }catch(e){console.warn('AI generate failed:',e);}
-  finally{box.style.opacity='1';if(btn){btn.disabled=false;btn.innerHTML=AG_SVG.spark+'Regenerate';}}
+  finally{
+    if(!gotAI){const fb=document.getElementById('ai-call-fallback');if(fb)box.textContent=fb.value;if(tag){tag.textContent='Template';tag.style.background='#f3f4f6';tag.style.color='#6b7280';}}
+    box.style.opacity='1';box.style.fontStyle='normal';box.style.color='';
+    if(btn){btn.disabled=false;btn.innerHTML=AG_SVG.spark+'Regenerate';}
+  }
 }
 function selMember(idx,el){
   if(currentAgentChannel!=='calls')return;
@@ -5575,8 +5581,9 @@ function selMember(idx,el){
     +'</div>'
     +'<div class="script-alert"><div style="font-size:11px;font-weight:600;color:#1d4ed8;margin-bottom:2px">Outreach call — '+m.gap+' gap</div>'
     +'<div style="font-size:11px;color:#374151">'+m.measure+'</div></div>'
-    +'<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px"><div style="font-size:10px;font-weight:600;color:#9ca3af;text-transform:uppercase;letter-spacing:.05em">Script</div><div style="display:flex;align-items:center;gap:6px"><span id="ai-call-tag" style="font-size:10px;background:#f3f4f6;color:#6b7280;padding:2px 8px;border-radius:10px;font-weight:600">Template</span><button onclick="aiGenerateCall(window._agentPool['+idx+'])" id="ai-gen-call" style="padding:4px 10px;background:#fff;border:1px solid #c7d2fe;color:#4338ca;border-radius:6px;font-size:11px;font-weight:600;cursor:pointer">'+AG_SVG.spark+'Regenerate</button></div></div>'
-    +'<div class="script-box" id="ai-call-script">'+fallbackScript+'</div>'
+    +'<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px"><div style="font-size:10px;font-weight:600;color:#9ca3af;text-transform:uppercase;letter-spacing:.05em">Script</div><div style="display:flex;align-items:center;gap:6px"><span id="ai-call-tag" style="font-size:10px;background:#fff8f0;color:#9a3412;padding:2px 8px;border-radius:10px;font-weight:600">AI-generated</span><button onclick="aiGenerateCall(window._agentPool['+idx+'])" id="ai-gen-call" style="padding:4px 10px;background:#fff;border:1px solid #c7d2fe;color:#4338ca;border-radius:6px;font-size:11px;font-weight:600;cursor:pointer">'+AG_SVG.spark+'Regenerate</button></div></div>'
+    +'<div class="script-box" id="ai-call-script" style="opacity:.6;font-style:italic;color:#9ca3af">Generating script…</div>'
+    +'<input type="hidden" id="ai-call-fallback" value="'+fallbackScript.replace(/"/g,'&quot;')+'">'
     +'<div id="twilio-call-section" style="margin-bottom:12px">'
     +'<button id="twilio-call-btn" onclick="twilioPlaceCall('+idx+')" style="width:100%;padding:10px 16px;background:linear-gradient(135deg,#F26722,#d9561a);color:#fff;border:none;border-radius:8px;font-size:13px;font-weight:700;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;transition:all .2s">'+AG_SVG.phone+' Place Automated Call via Twilio</button>'
     +'<div id="twilio-call-status" style="display:none;margin-top:8px;padding:10px 14px;border-radius:8px;font-size:12px"></div>'

@@ -30,7 +30,7 @@ def make_call(req: MakeCallRequest):
     phone = req.phone or resolve_contact(req.member_name, "Call")
     if not phone:
         return MakeCallResponse(status="failed", detail="No verified contact found. Add a phone number in the Verified Contacts table.")
-    success, call_sid, err = make_voice_call(phone, req.script)
+    success, call_sid, err = make_voice_call(phone, req.script, member_name=req.member_name, measure=req.measure)
     status = "initiated" if success else "failed"
     log_outreach(
         channel="Call",
@@ -229,8 +229,11 @@ async def call_gather(request: Request, bg: BackgroundTasks):
         bg.add_task(update_outreach_by_sid, call_sid, "ai-conversation", "Member pressed 2 - AI agent")
         agent_url = f"{base}/api/outreach/call-agent"
         ctx = _call_context.get(call_sid, {})
+        # Try _call_context first, fall back to query params passed through gather URL
         member_first = (ctx.get("member_name") or "").split(" ")[0]
-        measure_name = ctx.get("measure") or "your screening"
+        if not member_first:
+            member_first = (request.query_params.get("member_name") or "")
+        measure_name = ctx.get("measure") or request.query_params.get("measure") or "your screening"
         # Escape user-provided values for XML safety
         safe_name = (member_first or "").replace("&", "&amp;").replace("<", "&lt;")
         safe_measure = measure_name.replace("&", "&amp;").replace("<", "&lt;")

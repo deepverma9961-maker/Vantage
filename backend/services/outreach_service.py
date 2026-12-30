@@ -93,20 +93,26 @@ def send_email(to_email: str, subject: str, body: str) -> tuple[bool, str]:
         return False, str(e)
 
 
-def make_voice_call(to_number: str, script: str) -> tuple[bool, str, str]:
+def make_voice_call(to_number: str, script: str, member_name: str = "", measure: str = "") -> tuple[bool, str, str]:
     """Place an automated Twilio voice call with interactive DTMF menu."""
     try:
         from twilio.rest import Client
+        from urllib.parse import quote
         client = Client(settings.twilio_account_sid, settings.twilio_auth_token)
 
-        # Twilio Functions handle webhooks (Databricks Apps blocks external POST with 401)
-        twilio_fn_base = "https://starpulse-webhooks-1622-prod.twil.io"
-        gather_url = f"{twilio_fn_base}/call-gather"
-        # Status callback still goes to our backend via tunnel/deployed URL
         base = settings.app_base_url.rstrip("/")
+        # Pass member context as query params so call-gather knows the screening
+        member_first = (member_name or "").split(" ")[0]
+        measure_display = measure or "your screening"
+        gather_url = (
+            f"{base}/api/outreach/call-gather"
+            f"?member_name={quote(member_first)}&measure={quote(measure_display)}"
+        )
         status_url = f"{base}/api/outreach/call-status"
 
         safe_script = script.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+        # Escape & in URL for valid XML (Twilio parses TwiML as XML)
+        safe_gather_url = gather_url.replace("&", "&amp;")
         # <Say> MUST be inside <Gather> so Twilio captures DTMF while speaking
         twiml = (
             '<Response>'
@@ -114,7 +120,7 @@ def make_voice_call(to_number: str, script: str) -> tuple[bool, str, str]:
             '<prosody rate="95%">' + safe_script + '</prosody>'
             '</Say>'
             '<Pause length="1"/>'
-            '<Gather numDigits="1" action="' + gather_url + '" method="POST" timeout="10">'
+            '<Gather numDigits="1" action="' + safe_gather_url + '" method="POST" timeout="10">'
             '<Say voice="Polly.Joanna-Neural">'
             '<prosody rate="95%">'
             'Press 1 to schedule your appointment now.'
